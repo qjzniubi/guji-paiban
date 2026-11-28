@@ -1,5 +1,5 @@
 /* 古卷 · 离线缓存 */
-var CACHE = "gujuan-v1";
+var CACHE = "gujuan-v2";
 var ASSETS = [
   "./",
   "./index.html",
@@ -28,6 +28,24 @@ self.addEventListener("fetch", function(e){
   var url = new URL(e.request.url);
   if (url.origin !== location.origin) return;
 
+  var isDoc = e.request.mode === "navigate" || /\/$|\/index\.html$/.test(url.pathname);
+
+  if (isDoc){
+    /* 页面本身走网络优先，保证改版能及时更新 */
+    e.respondWith(
+      fetch(e.request).then(function(res){
+        if (res && res.ok){
+          var copy = res.clone();
+          caches.open(CACHE).then(function(c){ c.put("./index.html", copy); });
+        }
+        return res;
+      }).catch(function(){
+        return caches.match("./index.html");
+      })
+    );
+    return;
+  }
+
   e.respondWith(
     caches.match(e.request, { ignoreSearch: true }).then(function(hit){
       if (hit) return hit;
@@ -37,8 +55,6 @@ self.addEventListener("fetch", function(e){
           caches.open(CACHE).then(function(c){ c.put(e.request, copy); });
         }
         return res;
-      }).catch(function(){
-        return caches.match("./index.html");
       });
     })
   );

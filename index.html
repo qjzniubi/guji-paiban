@@ -8,7 +8,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="古卷">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="description" content="把古文去掉标点，按竖排右起的古书样式排布，可打印或存为 PDF。">
+<meta name="description" content="古文竖排排印与本地书库：去标点、竖排右起、存入本机、打印成 PDF。">
 <title>古卷 · 竖排排印</title>
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="apple-touch-icon" href="./icon-180.png">
@@ -40,15 +40,51 @@ body{
   background:var(--stage);color:#e8e0d2;overflow:hidden;
   font-size:14px;
 }
-#app{display:flex;height:100%;height:100dvh}
+#app{height:100%;height:100dvh}
+.hide{display:none !important}
 
-/* ---------- 侧栏 ---------- */
+/* ---------- 书架 ---------- */
+#shelfView{height:100%;overflow-y:auto;padding:18px 22px 80px;-webkit-overflow-scrolling:touch}
+.shelf-head{
+  display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;
+  position:sticky;top:0;z-index:5;padding:10px 0 14px;margin:-10px 0 6px;
+  background:var(--stage);
+  box-shadow:0 10px 14px -10px rgba(0,0,0,.55);
+}
+.shelf-head h1{margin:0;font-size:19px;font-weight:600;letter-spacing:.22em;color:var(--accent)}
+.shelf-head h1 small{font-size:11px;color:#8a7c6a;letter-spacing:.08em;margin-left:10px;font-weight:400}
+.shelf-actions{display:flex;gap:8px;flex-wrap:wrap}
+#shelfGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(215px,1fr));gap:14px}
+.book-card{
+  background:#2a2520;border:1px solid #3d352c;border-radius:10px;
+  padding:15px 14px 13px;cursor:pointer;position:relative;min-height:106px;
+  display:flex;flex-direction:column;justify-content:space-between;
+  transition:border-color .15s,background .15s;
+}
+.book-card:hover{background:#332c24;border-color:#6b5940}
+.book-card:active{transform:translateY(1px)}
+.bc-title{
+  display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;
+  overflow:hidden;font-size:15px;font-weight:600;color:#ecd9b6;line-height:1.55;
+  padding-right:20px;word-break:break-all;
+}
+.bc-meta{font-size:12px;color:#8b7d6b;margin-top:12px;letter-spacing:.04em}
+.bc-del{
+  position:absolute;right:5px;top:5px;background:none;border:0;color:#7a6e5f;
+  font-size:16px;line-height:1;padding:5px 7px;border-radius:4px;cursor:pointer;
+}
+.bc-del:hover{color:#d08a72;background:rgba(200,120,90,.12)}
+.shelf-empty{color:#8b7d6b;font-size:14px;line-height:2;padding:48px 6px;text-align:center}
+.shelf-empty b{display:block;color:#c9bda8;font-weight:500;font-size:15px;margin-bottom:8px;letter-spacing:.06em}
+.shelf-empty .row{justify-content:center;margin-top:16px}
+
+/* ---------- 阅读 ---------- */
+#readerView{display:flex;height:100%}
 #panel{
   width:330px;flex:0 0 330px;height:100%;overflow-y:auto;
   background:var(--panel);border-right:1px solid var(--panel-line);
-  padding:18px 18px 40px;transition:transform .25s ease;
+  padding:18px 18px 40px;
 }
-#panel.hide{display:none}
 @media (max-width:860px){
   #panel{
     position:fixed;left:0;top:0;bottom:0;z-index:30;width:330px;flex:none;
@@ -66,6 +102,11 @@ h2{font-size:12px;font-weight:600;color:#9c8d79;letter-spacing:.14em;margin:22px
   padding:10px;font-family:inherit;font-size:13px;line-height:1.6;outline:none;
 }
 #src:focus{border-color:#6d5b40}
+#bookTitle{
+  width:100%;border-radius:6px;background:#1b1713;border:1px solid var(--panel-line);
+  color:#e6dccb;padding:8px 10px;font-family:inherit;font-size:13px;outline:none;
+}
+#bookTitle:focus{border-color:#6d5b40}
 .row{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
 button{
   font:inherit;cursor:pointer;border-radius:5px;border:1px solid var(--panel-line);
@@ -121,7 +162,6 @@ button:active{transform:translateY(1px)}
   border:1px solid var(--rule);
   outline:1px solid rgba(168,145,109,.45);outline-offset:3px;
 }
-
 .plate{
   position:absolute;right:var(--pad);top:var(--pad);
   width:var(--content-w);height:var(--content-h);
@@ -142,7 +182,6 @@ button:active{transform:translateY(1px)}
   background-image:repeating-linear-gradient(to left,rgba(150,128,96,.42) 0 1px,transparent 1px var(--colw));
   background-position:right top;
 }
-
 #hint{
   position:absolute;bottom:16px;left:50%;transform:translateX(-50%);
   font-size:12px;color:#8c7f6c;letter-spacing:.1em;
@@ -165,93 +204,127 @@ button:active{transform:translateY(1px)}
 </head>
 <body>
 <div id="app">
-  <aside id="panel">
-    <div class="panel-head">
-      <h1>古卷<small>竖排排印</small></h1>
-      <button id="btnClosePanel" aria-label="收起" style="padding:4px 9px">✕</button>
-    </div>
 
-    <label class="lbl" for="src">原文</label>
-    <textarea id="src" spellcheck="false" placeholder="把古文贴在这里，或导入 txt。"></textarea>
-    <div class="row">
-      <button id="btnImport">导入 txt</button>
-      <button id="btnDemo">载入示例</button>
-      <button id="btnClear">清空</button>
-    </div>
-    <input id="file" type="file" accept=".txt,.md,text/plain" hidden>
-    <div class="meta" id="meta">—</div>
-
-    <h2>去除标点</h2>
-    <div class="switches">
-      <label><input type="checkbox" id="swStrip" checked><span>去掉全部标点</span></label>
-      <label><input type="checkbox" id="swJudou"><span>只留句末圈点「。」</span></label>
-      <label><input type="checkbox" id="swNum"><span>阿拉伯数字转汉字</span></label>
-    </div>
-
-    <h2>版式</h2>
-    <div class="grid">
-      <label for="rFs">字号 <output id="oFs">24</output></label>
-      <span></span>
-      <input id="rFs" type="range" min="14" max="48" step="1" value="24">
-
-      <label for="rLs">字距 <output id="oLs">0.06</output></label>
-      <span></span>
-      <input id="rLs" type="range" min="0" max="0.5" step="0.01" value="0.06">
-
-      <label for="rLh">列距 <output id="oLh">1.90</output></label>
-      <span></span>
-      <input id="rLh" type="range" min="1.15" max="2.8" step="0.05" value="1.9">
-
-      <label for="rInd">段首缩进 <output id="oInd">1</output></label>
-      <span></span>
-      <input id="rInd" type="range" min="0" max="4" step="1" value="1">
-    </div>
-
-    <h2>纸面</h2>
-    <div class="chips" id="chipsPaper">
-      <button data-paper="a4" class="on">A4</button>
-      <button data-paper="a5">A5</button>
-      <button data-paper="k16">十六开</button>
-    </div>
-    <h2>字体</h2>
-    <div class="chips" id="chipsFont">
-      <button data-font="kai" class="on">楷</button>
-      <button data-font="song">宋</button>
-      <button data-font="fang">仿宋</button>
-      <button data-font="hei">黑</button>
-    </div>
-    <h2>格线</h2>
-    <div class="switches">
-      <label><input type="checkbox" id="swFrame" checked><span>版框</span></label>
-      <label><input type="checkbox" id="swRules"><span>界行（栏线）</span></label>
-    </div>
-    <div class="meta" style="margin-top:22px;line-height:1.8">
-      排版在浏览器本地完成，原文不上传。<br>
-      点「打印」可在对话框里另存为 PDF。
-    </div>
-  </aside>
-
-  <main id="stage">
-    <div id="toolbar">
-      <div class="tb-group"><button id="btnOpenPanel">文</button></div>
-      <div class="tb-group">
-        <button id="btnPrev" aria-label="上一页">›</button>
-        <span id="pgText">1 / 1</span>
-        <button id="btnNext" aria-label="下一页">‹</button>
+  <!-- 书架 -->
+  <section id="shelfView">
+    <header class="shelf-head">
+      <h1>书库<small>存于本机</small></h1>
+      <div class="shelf-actions">
+        <button id="btnShelfNew">新建</button>
+        <button id="btnShelfImport">导入 txt</button>
+        <button id="btnShelfRestore">恢复备份</button>
+        <button id="btnShelfExport">导出备份</button>
       </div>
-      <div class="tb-group"><button id="btnPrint">打印</button></div>
+    </header>
+    <div id="shelfGrid"></div>
+    <div id="shelfEmpty" class="shelf-empty hide">
+      <b>还没有书</b>
+      导入一份 txt，或新建一本再粘贴正文。
+      <div class="row">
+        <button id="btnEmptyImport">导入 txt</button>
+        <button id="btnEmptyDemo">载入示例</button>
+      </div>
     </div>
-    <div id="viewport">
-      <div id="scaled">
-        <div id="sheet" class="frame">
-          <div id="plate" class="plate">
-            <div id="book" class="book"></div>
+    <input id="txtFile" type="file" accept=".txt,.md,text/plain" hidden>
+    <input id="jsonFile" type="file" accept=".json,application/json" hidden>
+  </section>
+
+  <!-- 阅读 -->
+  <section id="readerView" class="hide">
+    <aside id="panel">
+      <div class="panel-head">
+        <h1>古卷<small>竖排排印</small></h1>
+        <button id="btnClosePanel" aria-label="收起" style="padding:4px 9px">✕</button>
+      </div>
+
+      <label class="lbl" for="bookTitle">书名</label>
+      <input id="bookTitle" type="text" placeholder="未命名">
+
+      <label class="lbl" for="src" style="margin-top:16px">原文</label>
+      <textarea id="src" spellcheck="false" placeholder="把古文贴在这里，或导入 txt。"></textarea>
+      <div class="row">
+        <button id="btnImport">导入 txt</button>
+        <button id="btnDemo">载入示例</button>
+        <button id="btnClear">清空</button>
+      </div>
+      <input id="file" type="file" accept=".txt,.md,text/plain" hidden>
+      <div class="meta" id="meta">—</div>
+
+      <h2>去除标点</h2>
+      <div class="switches">
+        <label><input type="checkbox" id="swStrip" checked><span>去掉全部标点</span></label>
+        <label><input type="checkbox" id="swJudou"><span>只留句末圈点「。」</span></label>
+        <label><input type="checkbox" id="swNum"><span>阿拉伯数字转汉字</span></label>
+      </div>
+
+      <h2>版式</h2>
+      <div class="grid">
+        <label for="rFs">字号 <output id="oFs">24</output></label>
+        <span></span>
+        <input id="rFs" type="range" min="14" max="48" step="1" value="24">
+
+        <label for="rLs">字距 <output id="oLs">0.06</output></label>
+        <span></span>
+        <input id="rLs" type="range" min="0" max="0.5" step="0.01" value="0.06">
+
+        <label for="rLh">列距 <output id="oLh">1.90</output></label>
+        <span></span>
+        <input id="rLh" type="range" min="1.15" max="2.8" step="0.05" value="1.9">
+
+        <label for="rInd">段首缩进 <output id="oInd">1</output></label>
+        <span></span>
+        <input id="rInd" type="range" min="0" max="4" step="1" value="1">
+      </div>
+
+      <h2>纸面</h2>
+      <div class="chips" id="chipsPaper">
+        <button data-paper="a4" class="on">A4</button>
+        <button data-paper="a5">A5</button>
+        <button data-paper="k16">十六开</button>
+      </div>
+      <h2>字体</h2>
+      <div class="chips" id="chipsFont">
+        <button data-font="kai" class="on">楷</button>
+        <button data-font="song">宋</button>
+        <button data-font="fang">仿宋</button>
+        <button data-font="hei">黑</button>
+      </div>
+      <h2>格线</h2>
+      <div class="switches">
+        <label><input type="checkbox" id="swFrame" checked><span>版框</span></label>
+        <label><input type="checkbox" id="swRules"><span>界行（栏线）</span></label>
+      </div>
+      <div class="meta" style="margin-top:22px;line-height:1.8">
+        书稿只存本机，不上传。<br>
+        点「打印」可在对话框里另存为 PDF。
+      </div>
+    </aside>
+
+    <main id="stage">
+      <div id="toolbar">
+        <div class="tb-group">
+          <button id="btnShelf">书库</button>
+          <button id="btnOpenPanel">文</button>
+        </div>
+        <div class="tb-group">
+          <button id="btnPrev" aria-label="上一页">›</button>
+          <span id="pgText">1 / 1</span>
+          <button id="btnNext" aria-label="下一页">‹</button>
+        </div>
+        <div class="tb-group"><button id="btnPrint">打印</button></div>
+      </div>
+      <div id="viewport">
+        <div id="scaled">
+          <div id="sheet" class="frame">
+            <div id="plate" class="plate">
+              <div id="book" class="book"></div>
+            </div>
           </div>
         </div>
       </div>
-    </div>
-    <div id="hint">点左侧翻下一页 · 点右侧翻回上一页</div>
-  </main>
+      <div id="hint">点左侧翻下一页 · 点右侧翻回上一页</div>
+    </main>
+  </section>
 </div>
 
 <script>
@@ -261,14 +334,11 @@ button:active{transform:translateY(1px)}
   var $ = function(s, r){ return (r || document).querySelector(s); };
   var $$ = function(s, r){ return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
 
-  var KEY = "gujuan.v1";
-
   var PAPERS = {
     a4:  { w: 794, h: 1123, name: "A4" },
     a5:  { w: 559, h: 794,  name: "A5" },
     k16: { w: 699, h: 983,  name: "十六开" }
   };
-
   var FONTS = {
     kai:  '"Kaiti SC","STKaiti",KaiTi,"楷体",serif',
     song: '"Songti SC",STSong,SimSun,"宋体",serif',
@@ -278,7 +348,138 @@ button:active{transform:translateY(1px)}
 
   var DEMO = "豫章故郡，洪都新府。星分翼轸，地接衡庐。襟三江而带五湖，控蛮荆而引瓯越。物华天宝，龙光射牛斗之墟；人杰地灵，徐孺下陈蕃之榻。雄州雾列，俊采星驰。台隍枕夷夏之交，宾主尽东南之美。都督阎公之雅望，棨戟遥临；宇文新州之懿范，襜帷暂驻。十旬休假，胜友如云；千里逢迎，高朋满座。";
 
+  /* ---------- 书库 ---------- */
+  var DB_NAME = "gujuan-db", DB_VER = 1, STORE = "books", dbp = null;
+
+  function openDB(){
+    if (dbp) return dbp;
+    dbp = new Promise(function(res, rej){
+      var done = false;
+      function finish(fn, v){
+        if (done) return;
+        done = true;
+        clearTimeout(timer);
+        fn(v);
+      }
+      var timer = setTimeout(function(){ finish(rej, new Error("db-timeout")); }, 4000);
+      try {
+        if (!window.indexedDB) return finish(rej, new Error("no-indexeddb"));
+        var r = indexedDB.open(DB_NAME, DB_VER);
+        r.onupgradeneeded = function(e){
+          var db = e.target.result;
+          if (!db.objectStoreNames.contains(STORE)){
+            var st = db.createObjectStore(STORE, { keyPath: "id" });
+            st.createIndex("updatedAt", "updatedAt");
+          }
+        };
+        r.onsuccess = function(e){ finish(res, e.target.result); };
+        r.onerror = function(e){ finish(rej, (e.target && e.target.error) || new Error("db-open")); };
+        r.onblocked = function(){ finish(rej, new Error("db-blocked")); };
+      } catch(e){
+        finish(rej, e);
+      }
+    });
+    return dbp;
+  }
+
+  function store(mode){
+    return openDB().then(function(db){
+      return db.transaction(STORE, mode).objectStore(STORE);
+    });
+  }
+
+  function idbAll(){
+    return store("readonly").then(function(st){
+      return new Promise(function(res, rej){
+        var q = st.getAll();
+        q.onsuccess = function(){ res(q.result || []); };
+        q.onerror = function(){ rej(q.error); };
+      });
+    });
+  }
+
+  function idbPut(b){
+    return store("readwrite").then(function(st){
+      return new Promise(function(res, rej){
+        var q = st.put(b);
+        q.onsuccess = function(){ res(b); };
+        q.onerror = function(){ rej(q.error); };
+      });
+    });
+  }
+
+  function idbDel(id){
+    return store("readwrite").then(function(st){
+      return new Promise(function(res, rej){
+        var q = st.delete(id);
+        q.onsuccess = function(){ res(); };
+        q.onerror = function(){ rej(q.error); };
+      });
+    });
+  }
+
+  /* 本地文件与受限环境下的兜底：改用 localStorage 存整库 */
+  var LS_KEY = "gujuan-books-v1";
+  var useLS = (location.protocol === "file:");
+
+  function lsAll(){
+    try { return JSON.parse(localStorage.getItem(LS_KEY) || "[]") || []; } catch(e){ return []; }
+  }
+
+  function lsSave(list){
+    try { localStorage.setItem(LS_KEY, JSON.stringify(list)); } catch(e){}
+  }
+
+  function dbAll(){
+    if (useLS) return Promise.resolve(lsAll());
+    return idbAll().catch(function(){
+      useLS = true;
+      return lsAll();
+    });
+  }
+
+  function dbPut(b){
+    if (useLS){
+      var l = lsAll().filter(function(x){ return x.id !== b.id; });
+      l.push(b);
+      lsSave(l);
+      return Promise.resolve(b);
+    }
+    return idbPut(b).catch(function(){
+      useLS = true;
+      var l2 = lsAll().filter(function(x){ return x.id !== b.id; });
+      l2.push(b);
+      lsSave(l2);
+      return b;
+    });
+  }
+
+  function dbDel(id){
+    if (useLS){
+      lsSave(lsAll().filter(function(x){ return x.id !== id; }));
+      return Promise.resolve();
+    }
+    return idbDel(id).catch(function(){
+      useLS = true;
+      lsSave(lsAll().filter(function(x){ return x.id !== id; }));
+    });
+  }
+
+  function dbGet(id){
+    return dbAll().then(function(list){
+      for (var i = 0; i < list.length; i++){ if (list[i].id === id) return list[i]; }
+      return null;
+    });
+  }
+
+  function makeId(){
+    return "b" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+  }
+
+  /* ---------- 状态 ---------- */
   var S = {
+    bookId: null,
+    bookTitle: "",
     raw: "",
     strip: true,
     judou: false,
@@ -295,70 +496,27 @@ button:active{transform:translateY(1px)}
     pages: 1,
     cols: 1,
     colW: 45.6,
-    sheetW: 730
+    sheetW: 0
   };
 
-  var viewport = $("#viewport");
-  var scaled = $("#scaled");
-  var sheet = $("#sheet");
-  var plate = $("#plate");
-  var book = $("#book");
-  var pgText = $("#pgText");
-  var meta = $("#meta");
-  var hint = $("#hint");
-  var panel = $("#panel");
-  var src = $("#src");
+  var viewport, scaled, sheet, plate, book, pgText, meta, hint;
+  var panel, src, bookTitle;
+  var shelfView, readerView, shelfGrid, shelfEmpty;
+  var rafPending = false, saveTimer = null;
 
-  /* ---------- 存取 ---------- */
-  function save(){
-    try{
-      localStorage.setItem(KEY, JSON.stringify({
-        raw: S.raw, strip: S.strip, judou: S.judou, num: S.num,
-        fs: S.fs, ls: S.ls, lh: S.lh, indent: S.indent,
-        paper: S.paper, font: S.font, frame: S.frame, rules: S.rules
-      }));
-    }catch(e){}
-  }
-
-  function load(){
-    try{
-      var o = JSON.parse(localStorage.getItem(KEY) || "null");
-      if (o && typeof o === "object"){
-        if (typeof o.raw === "string") S.raw = o.raw;
-        if (typeof o.strip === "boolean") S.strip = o.strip;
-        if (typeof o.judou === "boolean") S.judou = o.judou;
-        if (typeof o.num === "boolean") S.num = o.num;
-        if (typeof o.fs === "number") S.fs = o.fs;
-        if (typeof o.ls === "number") S.ls = o.ls;
-        if (typeof o.lh === "number") S.lh = o.lh;
-        if (typeof o.indent === "number") S.indent = o.indent;
-        if (o.paper && PAPERS[o.paper]) S.paper = o.paper;
-        if (o.font && FONTS[o.font]) S.font = o.font;
-        if (typeof o.frame === "boolean") S.frame = o.frame;
-        if (typeof o.rules === "boolean") S.rules = o.rules;
-      }
-    }catch(e){}
-  }
-
-  /* ---------- 数字 ---------- */
+  /* ---------- 文本 ---------- */
   function hanNum(n){
     if (!isFinite(n) || n < 0) return String(n);
     n = Math.floor(n);
     if (n === 0) return "〇";
-    var D = "〇一二三四五六七八九";
-    var U = ["", "十", "百", "千"];
-    var BIG = ["", "万", "亿", "万亿"];
-    var secs = [];
-    var x = n;
+    var D = "〇一二三四五六七八九", U = ["", "十", "百", "千"], BIG = ["", "万", "亿", "万亿"];
+    var secs = [], x = n;
     while (x > 0){ secs.push(x % 10000); x = Math.floor(x / 10000); }
     var out = "";
     for (var i = secs.length - 1; i >= 0; i--){
       var v = secs[i];
       if (v === 0) continue;
-      var seg = "";
-      var zero = false;
-      var digits = String(v);
-      var pad = 4 - digits.length;
+      var seg = "", zero = false, digits = String(v), pad = 4 - digits.length;
       for (var k = 0; k < 4; k++){
         var d = k < pad ? 0 : Number(digits.charAt(k - pad));
         if (d === 0){ zero = true; }
@@ -374,7 +532,6 @@ button:active{transform:translateY(1px)}
     return out.replace(/^一十/, "十");
   }
 
-  /* ---------- 文本处理 ---------- */
   function cleanLine(line){
     var s = line;
     if (S.strip){
@@ -397,9 +554,42 @@ button:active{transform:translateY(1px)}
     });
   }
 
-  /* ---------- 渲染 ---------- */
-  var rafPending = false;
+  function autoTitle(raw){
+    var t = cleanText(raw || "").replace(/\s/g, "");
+    return t ? t.slice(0, 14) : "";
+  }
 
+  /* ---------- 版式 ---------- */
+  function clampNum(v, d, lo, hi){
+    v = Number(v);
+    if (!isFinite(v)) return d;
+    return Math.min(hi, Math.max(lo, v));
+  }
+
+  function settingsOf(){
+    return {
+      strip: S.strip, judou: S.judou, num: S.num,
+      fs: S.fs, ls: S.ls, lh: S.lh, indent: S.indent,
+      paper: S.paper, font: S.font, frame: S.frame, rules: S.rules
+    };
+  }
+
+  function applySettings(st){
+    st = st || {};
+    S.strip = st.strip !== false;
+    S.judou = !!st.judou;
+    S.num = !!st.num;
+    S.fs = clampNum(st.fs, 24, 14, 48);
+    S.ls = clampNum(st.ls, 0.06, 0, 0.5);
+    S.lh = clampNum(st.lh, 1.9, 1.15, 2.8);
+    S.indent = clampNum(st.indent, 1, 0, 4);
+    S.paper = PAPERS[st.paper] ? st.paper : "a4";
+    S.font = FONTS[st.font] ? st.font : "kai";
+    S.frame = st.frame !== false;
+    S.rules = !!st.rules;
+  }
+
+  /* ---------- 渲染 ---------- */
   function update(){
     if (rafPending) return;
     rafPending = true;
@@ -456,8 +646,7 @@ button:active{transform:translateY(1px)}
 
   function measure(){
     var bw = book.offsetWidth || 0;
-    var sheetW = S.sheetW;
-    S.pages = Math.max(1, Math.ceil(bw / sheetW - 1e-4));
+    S.pages = Math.max(1, Math.ceil(bw / (S.sheetW || 1) - 1e-4));
     if (S.page > S.pages - 1) S.page = S.pages - 1;
     setPage(S.page);
     fit();
@@ -467,6 +656,7 @@ button:active{transform:translateY(1px)}
     S.page = Math.max(0, Math.min(S.pages - 1, n));
     book.style.transform = "translateX(" + (S.page * S.sheetW) + "px)";
     pgText.textContent = (S.page + 1) + " / " + S.pages;
+    scheduleSave();
   }
 
   function next(){ setPage(S.page + 1); }
@@ -476,10 +666,173 @@ button:active{transform:translateY(1px)}
     var p = PAPERS[S.paper];
     var w = viewport.clientWidth;
     var h = viewport.clientHeight;
+    if (!w || !h) return;
     var k = Math.min((w - 44) / p.w, (h - 68) / p.h, 1);
     scaled.style.width = p.w + "px";
     scaled.style.height = p.h + "px";
     scaled.style.transform = "translate(-50%,-50%) scale(" + k + ")";
+  }
+
+  /* ---------- 保存 ---------- */
+  function bookRecord(){
+    var t = cleanText(S.raw);
+    return {
+      id: S.bookId,
+      title: (S.bookTitle || "").trim() || autoTitle(S.raw) || "未命名",
+      text: S.raw,
+      settings: settingsOf(),
+      page: S.page,
+      pages: S.pages,
+      chars: t.replace(/\s/g, "").length,
+      updatedAt: new Date().toISOString()
+    };
+  }
+
+  function scheduleSave(){
+    if (!S.bookId) return;
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(saveNow, 700);
+  }
+
+  function saveNow(){
+    if (!S.bookId) return Promise.resolve();
+    clearTimeout(saveTimer);
+    return dbPut(bookRecord()).catch(function(){});
+  }
+
+  /* ---------- 书架 ---------- */
+  function fmtDate(iso){
+    if (!iso) return "";
+    var d = new Date(iso);
+    if (isNaN(d)) return "";
+    var now = new Date();
+    var sameYear = d.getFullYear() === now.getFullYear();
+    return (d.getMonth() + 1) + "月" + d.getDate() + "日" + (sameYear ? "" : "" );
+  }
+
+  function renderShelf(){
+    dbAll().then(function(list){
+      list.sort(function(a, b){ return String(b.updatedAt || "").localeCompare(String(a.updatedAt || "")); });
+      if (!list.length){
+        shelfGrid.innerHTML = "";
+        shelfGrid.classList.add("hide");
+        shelfEmpty.classList.remove("hide");
+        return;
+      }
+      shelfEmpty.classList.add("hide");
+      shelfGrid.classList.remove("hide");
+      shelfGrid.innerHTML = list.map(function(b){
+        var pg = (b.pages > 1) ? ("第 " + ((b.page || 0) + 1) + "/" + b.pages + " 页") : "";
+        var metaTxt = (b.chars || 0) + " 字" + (pg ? " · " + pg : "") + (b.updatedAt ? " · " + fmtDate(b.updatedAt) : "");
+        return '<div class="book-card" data-id="' + esc(b.id) + '">'
+          + '<span class="bc-title">' + esc(b.title || "未命名") + '</span>'
+          + '<span class="bc-meta">' + metaTxt + '</span>'
+          + '<button class="bc-del" data-del="' + esc(b.id) + '" aria-label="删除">×</button>'
+          + '</div>';
+      }).join("");
+    }).catch(function(){
+      shelfGrid.innerHTML = '<p class="shelf-empty">书库不可用：这个浏览器不允许本地存储。</p>';
+      shelfEmpty.classList.add("hide");
+    });
+  }
+
+  function showShelf(){
+    var ready = S.bookId ? saveNow() : Promise.resolve();
+    ready.then(function(){
+      readerView.classList.add("hide");
+      shelfView.classList.remove("hide");
+      renderShelf();
+    });
+  }
+
+  function showReader(){
+    shelfView.classList.add("hide");
+    readerView.classList.remove("hide");
+    requestAnimationFrame(function(){ fit(); measure(); });
+  }
+
+  function openBook(b){
+    S.bookId = b.id;
+    S.bookTitle = b.title || "";
+    S.raw = b.text || "";
+    applySettings(b.settings);
+    S.page = b.page || 0;
+    syncUI();
+    showReader();
+    update();
+    hideHint(true);
+  }
+
+  function newBook(text, title, thenOpen){
+    var id = makeId();
+    var rec = {
+      id: id,
+      title: title || "",
+      text: text || "",
+      settings: settingsOf(),
+      page: 0, pages: 1,
+      chars: 0,
+      updatedAt: new Date().toISOString()
+    };
+    return dbPut(rec).then(function(){
+      if (thenOpen) openBook(rec);
+      return rec;
+    });
+  }
+
+  function importTxt(file){
+    var fr = new FileReader();
+    fr.onload = function(){
+      var text = String(fr.result || "").replace(/^\uFEFF/, "");
+      var name = (file.name || "").replace(/\.[^.]+$/, "");
+      newBook(text, name || autoTitle(text), true);
+    };
+    fr.readAsText(file, "utf-8");
+  }
+
+  function exportAll(){
+    dbAll().then(function(list){
+      var payload = JSON.stringify({ app: "gujuan", version: 1, exportedAt: new Date().toISOString(), books: list }, null, 2);
+      var blob = new Blob([payload], { type: "application/json;charset=utf-8" });
+      var a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = "古卷备份-" + new Date().toISOString().slice(0, 10) + ".json";
+      document.body.appendChild(a);
+      a.click();
+      setTimeout(function(){ URL.revokeObjectURL(a.href); a.remove(); }, 800);
+    }).catch(function(){});
+  }
+
+  function restoreBackup(file){
+    var fr = new FileReader();
+    fr.onload = function(){
+      var data = null;
+      try { data = JSON.parse(String(fr.result || "")); } catch(e){ data = null; }
+      if (!data) return alert("这个文件不是古卷的备份。");
+      var books = Array.isArray(data) ? data : (Array.isArray(data.books) ? data.books : null);
+      if (!books) return alert("备份里没有书目。");
+      var count = 0;
+      books.reduce(function(p, b){
+        return p.then(function(){
+          if (!b || !b.id || typeof b.text !== "string") return null;
+          count++;
+          return dbPut({
+            id: String(b.id),
+            title: b.title || autoTitle(b.text),
+            text: b.text,
+            settings: b.settings || {},
+            page: b.page || 0,
+            pages: b.pages || 1,
+            chars: b.chars || 0,
+            updatedAt: b.updatedAt || new Date().toISOString()
+          });
+        });
+      }, Promise.resolve()).then(function(){
+        renderShelf();
+        alert("已恢复 " + count + " 本。");
+      });
+    };
+    fr.readAsText(file, "utf-8");
   }
 
   /* ---------- 打印 ---------- */
@@ -507,7 +860,6 @@ button:active{transform:translateY(1px)}
         cb.style.transform = "translateX(" + (i * S.sheetW) + "px)";
         cb.style.transition = "none";
       }
-
       ps.appendChild(copy);
       layer.appendChild(ps);
     }
@@ -529,152 +881,14 @@ button:active{transform:translateY(1px)}
   window.addEventListener("beforeprint", function(){
     if (!document.getElementById("printLayer")) buildPrint();
   });
-
   window.addEventListener("afterprint", function(){
     var l = document.getElementById("printLayer");
     if (l) l.parentNode.removeChild(l);
   });
 
-  /* ---------- 交互 ---------- */
-  function bindInputs(){
-    src.addEventListener("input", function(){
-      S.raw = src.value;
-      save();
-      update();
-      hideHint();
-    });
-
-    $("#swStrip").addEventListener("change", function(e){ S.strip = e.target.checked; save(); update(); });
-    $("#swJudou").addEventListener("change", function(e){ S.judou = e.target.checked; save(); update(); });
-    $("#swNum").addEventListener("change", function(e){ S.num = e.target.checked; save(); update(); });
-    $("#swFrame").addEventListener("change", function(e){ S.frame = e.target.checked; save(); update(); });
-    $("#swRules").addEventListener("change", function(e){ S.rules = e.target.checked; save(); update(); });
-
-    var rFs = $("#rFs"), rLs = $("#rLs"), rLh = $("#rLh"), rInd = $("#rInd");
-    rFs.addEventListener("input", function(e){
-      S.fs = Number(e.target.value);
-      $("#oFs").textContent = S.fs;
-      save(); update();
-    });
-    rLs.addEventListener("input", function(e){
-      S.ls = Number(e.target.value);
-      $("#oLs").textContent = S.ls.toFixed(2);
-      save(); update();
-    });
-    rLh.addEventListener("input", function(e){
-      S.lh = Number(e.target.value);
-      $("#oLh").textContent = S.lh.toFixed(2);
-      save(); update();
-    });
-    rInd.addEventListener("input", function(e){
-      S.indent = Number(e.target.value);
-      $("#oInd").textContent = S.indent;
-      save(); update();
-    });
-
-    $$("#chipsPaper button").forEach(function(b){
-      b.addEventListener("click", function(){
-        $$("#chipsPaper button").forEach(function(x){ x.classList.remove("on"); });
-        b.classList.add("on");
-        S.paper = b.getAttribute("data-paper");
-        S.page = 0;
-        save(); update();
-      });
-    });
-
-    $$("#chipsFont button").forEach(function(b){
-      b.addEventListener("click", function(){
-        $$("#chipsFont button").forEach(function(x){ x.classList.remove("on"); });
-        b.classList.add("on");
-        S.font = b.getAttribute("data-font");
-        save(); update();
-      });
-    });
-
-    $("#btnImport").addEventListener("click", function(){ $("#file").click(); });
-    $("#file").addEventListener("change", function(e){
-      var f = e.target.files && e.target.files[0];
-      if (!f) return;
-      var fr = new FileReader();
-      fr.onload = function(){
-        S.raw = String(fr.result || "");
-        src.value = S.raw;
-        S.page = 0;
-        save(); update();
-      };
-      fr.readAsText(f, "utf-8");
-      e.target.value = "";
-    });
-
-    $("#btnDemo").addEventListener("click", function(){
-      S.raw = DEMO;
-      src.value = S.raw;
-      S.page = 0;
-      save(); update(); hideHint();
-    });
-
-    $("#btnClear").addEventListener("click", function(){
-      S.raw = "";
-      src.value = "";
-      S.page = 0;
-      save(); update();
-    });
-
-    $("#btnPrev").addEventListener("click", prev);
-    $("#btnNext").addEventListener("click", next);
-    $("#btnPrint").addEventListener("click", doPrint);
-
-    $("#btnOpenPanel").addEventListener("click", function(){ panel.classList.toggle("hide"); });
-    $("#btnClosePanel").addEventListener("click", function(){ panel.classList.add("hide"); });
-
-    var sx = null, moved = false;
-    viewport.addEventListener("pointerdown", function(e){
-      sx = e.clientX; moved = false;
-    });
-    viewport.addEventListener("pointermove", function(e){
-      if (sx !== null && Math.abs(e.clientX - sx) > 14) moved = true;
-    });
-    viewport.addEventListener("pointerup", function(e){
-      if (sx === null) return;
-      var dx = e.clientX - sx;
-      sx = null;
-      if (Math.abs(dx) > 48){
-        if (dx < 0) next(); else prev();
-        hideHint();
-        return;
-      }
-      if (moved) return;
-      var r = viewport.getBoundingClientRect();
-      if (e.clientX - r.left < r.width / 2) next(); else prev();
-      hideHint();
-    });
-    viewport.addEventListener("pointercancel", function(){ sx = null; });
-
-    window.addEventListener("keydown", function(e){
-      if (e.target && /^(TEXTAREA|INPUT)$/.test(e.target.tagName)) return;
-      if (e.key === "ArrowLeft"){ next(); e.preventDefault(); }
-      else if (e.key === "ArrowRight"){ prev(); e.preventDefault(); }
-      else if (e.key === " "){ next(); e.preventDefault(); }
-    });
-
-    window.addEventListener("resize", function(){ fit(); });
-    if (window.visualViewport){
-      window.visualViewport.addEventListener("resize", function(){ fit(); });
-    }
-  }
-
-  var hintTimer = null;
-  function hideHint(){
-    if (!hint || hint.classList.contains("gone")) return;
-    hint.classList.add("gone");
-    clearTimeout(hintTimer);
-  }
-  function scheduleHint(){
-    hintTimer = setTimeout(hideHint, 6000);
-  }
-
-  /* ---------- 启动 ---------- */
+  /* ---------- 界面同步 ---------- */
   function syncUI(){
+    bookTitle.value = S.bookTitle || "";
     src.value = S.raw;
     $("#swStrip").checked = S.strip;
     $("#swJudou").checked = S.judou;
@@ -693,26 +907,272 @@ button:active{transform:translateY(1px)}
     });
   }
 
-  function boot(){
-    load();
-    var qs = new URLSearchParams(location.search);
-    if (qs.get("demo") === "long") S.raw = new Array(7).join(DEMO);
-    if (!S.raw){
+  var hintTimer = null;
+  function hideHint(instant){
+    if (!hint || hint.classList.contains("gone")) return;
+    if (instant){ hint.style.transition = "none"; }
+    hint.classList.add("gone");
+    clearTimeout(hintTimer);
+  }
+  function scheduleHint(){
+    hintTimer = setTimeout(function(){ hideHint(false); }, 8000);
+  }
+
+  /* ---------- 事件 ---------- */
+  function bindShelf(){
+    $("#btnShelfNew").addEventListener("click", function(){ newBook("", "", true); });
+    $("#btnShelfImport").addEventListener("click", function(){ $("#txtFile").click(); });
+    $("#btnEmptyImport").addEventListener("click", function(){ $("#txtFile").click(); });
+    $("#btnEmptyDemo").addEventListener("click", function(){
+      newBook(DEMO, "滕王阁序（示例）", true);
+    });
+    $("#btnShelfExport").addEventListener("click", exportAll);
+    $("#btnShelfRestore").addEventListener("click", function(){ $("#jsonFile").click(); });
+
+    $("#txtFile").addEventListener("change", function(e){
+      var f = e.target.files && e.target.files[0];
+      if (!f) return;
+      importTxt(f);
+      e.target.value = "";
+    });
+    $("#jsonFile").addEventListener("change", function(e){
+      var f = e.target.files && e.target.files[0];
+      if (!f) return;
+      restoreBackup(f);
+      e.target.value = "";
+    });
+
+    shelfGrid.addEventListener("click", function(e){
+      var del = e.target.closest("[data-del]");
+      if (del){
+        e.stopPropagation();
+        var id = del.getAttribute("data-del");
+        var card = del.closest(".book-card");
+        var name = card ? card.querySelector(".bc-title").textContent : "这本书";
+        if (confirm("删除「" + name + "」？删除后不可恢复。")){
+          dbDel(id).then(function(){
+            if (S.bookId === id){ S.bookId = null; S.raw = ""; }
+            renderShelf();
+          });
+        }
+        return;
+      }
+      var card2 = e.target.closest(".book-card");
+      if (!card2) return;
+      dbGet(card2.getAttribute("data-id")).then(function(b){
+        if (b) openBook(b);
+      });
+    });
+  }
+
+  function bindReader(){
+    src.addEventListener("input", function(){
+      S.raw = src.value;
+      if (!S.bookTitle){
+        var t = autoTitle(S.raw);
+        if (t){ S.bookTitle = t; bookTitle.value = t; }
+      }
+      scheduleSave();
+      update();
+      hideHint(false);
+    });
+
+    bookTitle.addEventListener("input", function(){
+      S.bookTitle = bookTitle.value;
+      scheduleSave();
+    });
+
+    $("#swStrip").addEventListener("change", function(e){ S.strip = e.target.checked; scheduleSave(); update(); });
+    $("#swJudou").addEventListener("change", function(e){ S.judou = e.target.checked; scheduleSave(); update(); });
+    $("#swNum").addEventListener("change", function(e){ S.num = e.target.checked; scheduleSave(); update(); });
+    $("#swFrame").addEventListener("change", function(e){ S.frame = e.target.checked; scheduleSave(); update(); });
+    $("#swRules").addEventListener("change", function(e){ S.rules = e.target.checked; scheduleSave(); update(); });
+
+    $("#rFs").addEventListener("input", function(e){
+      S.fs = Number(e.target.value); $("#oFs").textContent = S.fs; scheduleSave(); update();
+    });
+    $("#rLs").addEventListener("input", function(e){
+      S.ls = Number(e.target.value); $("#oLs").textContent = S.ls.toFixed(2); scheduleSave(); update();
+    });
+    $("#rLh").addEventListener("input", function(e){
+      S.lh = Number(e.target.value); $("#oLh").textContent = S.lh.toFixed(2); scheduleSave(); update();
+    });
+    $("#rInd").addEventListener("input", function(e){
+      S.indent = Number(e.target.value); $("#oInd").textContent = S.indent; scheduleSave(); update();
+    });
+
+    $$("#chipsPaper button").forEach(function(b){
+      b.addEventListener("click", function(){
+        $$("#chipsPaper button").forEach(function(x){ x.classList.remove("on"); });
+        b.classList.add("on");
+        S.paper = b.getAttribute("data-paper");
+        S.page = 0;
+        scheduleSave(); update();
+      });
+    });
+    $$("#chipsFont button").forEach(function(b){
+      b.addEventListener("click", function(){
+        $$("#chipsFont button").forEach(function(x){ x.classList.remove("on"); });
+        b.classList.add("on");
+        S.font = b.getAttribute("data-font");
+        scheduleSave(); update();
+      });
+    });
+
+    $("#btnImport").addEventListener("click", function(){ $("#file").click(); });
+    $("#file").addEventListener("change", function(e){
+      var f = e.target.files && e.target.files[0];
+      if (!f) return;
+      var fr = new FileReader();
+      fr.onload = function(){
+        S.raw = String(fr.result || "").replace(/^\uFEFF/, "");
+        src.value = S.raw;
+        if (!S.bookTitle){
+          var t = autoTitle(S.raw);
+          if (t){ S.bookTitle = t; bookTitle.value = t; }
+        }
+        S.page = 0;
+        scheduleSave(); update();
+      };
+      fr.readAsText(f, "utf-8");
+      e.target.value = "";
+    });
+
+    $("#btnDemo").addEventListener("click", function(){
       S.raw = DEMO;
-    }
-    syncUI();
-    bindInputs();
-    update();
+      src.value = S.raw;
+      if (!S.bookTitle){ S.bookTitle = "滕王阁序（示例）"; bookTitle.value = S.bookTitle; }
+      S.page = 0;
+      scheduleSave(); update();
+    });
 
-    if (window.matchMedia("(max-width:860px)").matches){
-      panel.classList.add("hide");
-    }
+    $("#btnClear").addEventListener("click", function(){
+      S.raw = "";
+      src.value = "";
+      S.page = 0;
+      scheduleSave(); update();
+    });
 
-    scheduleHint();
+    $("#btnPrev").addEventListener("click", prev);
+    $("#btnNext").addEventListener("click", next);
+    $("#btnPrint").addEventListener("click", doPrint);
 
-    if (qs.get("print") === "1"){
-      setTimeout(function(){ buildPrint(); }, 500);
+    $("#btnShelf").addEventListener("click", function(){
+      saveNow().then(function(){ showShelf(); });
+    });
+    $("#btnOpenPanel").addEventListener("click", function(){ panel.classList.toggle("hide"); });
+    $("#btnClosePanel").addEventListener("click", function(){ panel.classList.add("hide"); });
+
+    var sx = null, moved = false;
+    viewport.addEventListener("pointerdown", function(e){ sx = e.clientX; moved = false; });
+    viewport.addEventListener("pointermove", function(e){
+      if (sx !== null && Math.abs(e.clientX - sx) > 14) moved = true;
+    });
+    viewport.addEventListener("pointerup", function(e){
+      if (sx === null) return;
+      var dx = e.clientX - sx;
+      sx = null;
+      if (Math.abs(dx) > 48){
+        if (dx < 0) next(); else prev();
+        hideHint(false);
+        return;
+      }
+      if (moved) return;
+      var r = viewport.getBoundingClientRect();
+      if (e.clientX - r.left < r.width / 2) next(); else prev();
+      hideHint(false);
+    });
+    viewport.addEventListener("pointercancel", function(){ sx = null; });
+
+    window.addEventListener("keydown", function(e){
+      if (e.target && /^(TEXTAREA|INPUT)$/.test(e.target.tagName)) return;
+      if (e.key === "ArrowLeft"){ next(); e.preventDefault(); }
+      else if (e.key === "ArrowRight"){ prev(); e.preventDefault(); }
+      else if (e.key === " "){ next(); e.preventDefault(); }
+    });
+
+    window.addEventListener("resize", function(){ fit(); });
+    if (window.visualViewport){
+      window.visualViewport.addEventListener("resize", function(){ fit(); });
     }
+  }
+
+  /* ---------- 启动 ---------- */
+  function migrateLegacy(){
+    try {
+      var raw = localStorage.getItem("gujuan.v1");
+      if (!raw) return Promise.resolve();
+      var o = JSON.parse(raw);
+      localStorage.removeItem("gujuan.v1");
+      if (!o || typeof o.raw !== "string" || !o.raw.trim()) return Promise.resolve();
+      var rec = {
+        id: makeId(),
+        title: autoTitle(o.raw) || "旧稿",
+        text: o.raw,
+        settings: {
+          strip: o.strip !== false, judou: !!o.judou, num: !!o.num,
+          fs: o.fs, ls: o.ls, lh: o.lh, indent: o.indent,
+          paper: o.paper, font: o.font, frame: o.frame, rules: o.rules
+        },
+        page: 0, pages: 1,
+        chars: cleanText(o.raw).replace(/\s/g, "").length,
+        updatedAt: new Date().toISOString()
+      };
+      return dbPut(rec);
+    } catch(e){ return Promise.resolve(); }
+  }
+
+  function boot(){
+    viewport = $("#viewport"); scaled = $("#scaled"); sheet = $("#sheet");
+    plate = $("#plate"); book = $("#book"); pgText = $("#pgText");
+    meta = $("#meta"); hint = $("#hint"); panel = $("#panel");
+    src = $("#src"); bookTitle = $("#bookTitle");
+    shelfView = $("#shelfView"); readerView = $("#readerView");
+    shelfGrid = $("#shelfGrid"); shelfEmpty = $("#shelfEmpty");
+
+    bindShelf();
+    bindReader();
+
+    openDB().catch(function(){ return null; }).then(function(){
+      if (!useLS && navigator.storage && navigator.storage.persist){
+        navigator.storage.persist().catch(function(){});
+      }
+      return migrateLegacy();
+    }).then(function(){
+      return dbAll();
+    }).then(function(list){
+      var qs = new URLSearchParams(location.search);
+      if (!list.length && qs.get("demo") === "1"){
+        return newBook(DEMO, "滕王阁序（示例）", true).then(function(){
+          if (qs.get("shelf") === "1") showShelf();
+          return null;
+        });
+      }
+      if (!list.length){
+        S.bookId = null;
+        S.raw = "";
+      } else {
+        list.sort(function(a, b){ return String(b.updatedAt || "").localeCompare(String(a.updatedAt || "")); });
+        var b = list[0];
+        S.bookId = b.id; S.bookTitle = b.title || ""; S.raw = b.text || "";
+        applySettings(b.settings); S.page = b.page || 0;
+      }
+      syncUI();
+      if (window.matchMedia("(max-width:860px)").matches){
+        panel.classList.add("hide");
+      }
+      if (S.bookId){
+        showReader();
+        update();
+      } else {
+        showShelf();
+      }
+      scheduleHint();
+    }).catch(function(){
+      shelfView.classList.remove("hide");
+      shelfGrid.innerHTML = '<p class="shelf-empty"><b>书库打不开</b>这个浏览器不允许本地存储，或正以不支持的隐私模式运行。</p>';
+      shelfEmpty.classList.add("hide");
+    });
 
     if ("serviceWorker" in navigator && location.protocol === "https:"){
       navigator.serviceWorker.register("./sw.js").catch(function(){});
