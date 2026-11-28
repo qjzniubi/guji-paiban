@@ -1,0 +1,16 @@
+{
+  "name": "古卷 · 竖排排印",
+  "short_name": "古卷",
+  "description": "把古文去掉标点，按竖排右起的古书样式排布，可打印或存为 PDF。",
+  "lang": "zh-CN",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#2f2a25",
+  "theme_color": "#2f2a25",
+  "icons": [
+    { "src": "./icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "./icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }
+  ]
+}
