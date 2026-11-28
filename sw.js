@@ -27,6 +27,8 @@ self.addEventListener("fetch", function(e){
   if (e.request.method !== "GET") return;
   var url = new URL(e.request.url);
   if (url.origin !== location.origin) return;
+  /* 书目数据体积大，不进缓存 */
+  if (url.pathname.indexOf("/data/") !== -1) return;
 
   var isDoc = e.request.mode === "navigate" || /\/$|\/index\.html$/.test(url.pathname);
 

@@ -1,0 +1,49 @@
+{
+ "app": "gujuan",
+ "kind": "seed",
+ "generatedAt": "2026-11-28",
+ "books": [
+  {
+   "id": "seed-shiji",
+   "title": "史记",
+   "file": "seed-shiji.json",
+   "chars": 507909,
+   "vols": 131
+  },
+  {
+   "id": "seed-hanshu",
+   "title": "汉书",
+   "file": "seed-hanshu.json",
+   "chars": 741726,
+   "vols": 121
+  },
+  {
+   "id": "seed-houhanshu",
+   "title": "后汉书",
+   "file": "seed-houhanshu.json",
+   "chars": 689234,
+   "vols": 131
+  },
+  {
+   "id": "seed-songshu",
+   "title": "宋书",
+   "file": "seed-songshu.json",
+   "chars": 812071,
+   "vols": 101
+  },
+  {
+   "id": "seed-jiuwudaishi",
+   "title": "旧五代史",
+   "file": "seed-jiuwudaishi.json",
+   "chars": 689155,
+   "vols": 153
+  },
+  {
+   "id": "seed-xinwudaishi",
+   "title": "新五代史",
+   "file": "seed-xinwudaishi.json",
+   "chars": 292613,
+   "vols": 76
+  }
+ ]
+}
