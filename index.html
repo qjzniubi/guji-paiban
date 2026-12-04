@@ -200,14 +200,7 @@ button:active{transform:translateY(1px)}
   background-image:repeating-linear-gradient(to left,rgba(150,128,96,.42) 0 1px,transparent 1px var(--colw));
   background-position:right top;
 }
-.book.horizontal{
-  writing-mode:horizontal-tb;text-orientation:mixed;
-  left:0;right:auto;width:100%;height:max-content;
-}
-.book.horizontal.rules{
-  background-image:repeating-linear-gradient(to bottom,rgba(150,128,96,.42) 0 1px,transparent 1px var(--lineh));
-  background-position:left top;
-}
+#sheet.rotated{transform:rotate(-90deg)}
 #hint{
   position:absolute;bottom:16px;left:50%;transform:translateX(-50%);
   font-size:12px;color:#8c7f6c;letter-spacing:.1em;
@@ -653,18 +646,18 @@ button:active{transform:translateY(1px)}
   function layout(){
     var p = PAPERS[S.paper];
     var hz = !!S.horizontal;
-    var pw = hz ? p.h : p.w, ph = hz ? p.w : p.h;
+    var pw = p.w, ph = p.h;
     var colW = S.fs * S.lh;
     var padBase = Math.round(pw * 0.075);
     var cols = Math.max(1, Math.floor((pw - padBase * 2) / colW));
-    var pad = hz ? padBase : Math.round((pw - cols * colW) / 2);
+    var pad = Math.round((pw - cols * colW) / 2);
     var contentH = ph - pad * 2;
-    var contentW = hz ? (pw - pad * 2) : (cols * colW);
+    var contentW = cols * colW;
 
-    S.cols = hz ? 1 : cols;
+    S.cols = cols;
     S.colW = colW;
-    S.sheetW = hz ? pw : contentW;
-    S.sheetH = hz ? contentH : ph;
+    S.sheetW = contentW;
+    S.sheetH = ph;
 
     var r = document.documentElement.style;
     r.setProperty("--fs", S.fs + "px");
@@ -682,14 +675,14 @@ button:active{transform:translateY(1px)}
 
     sheet.style.width = pw + "px";
     sheet.style.height = ph + "px";
-    book.classList.toggle("horizontal", hz);
+    sheet.classList.toggle("rotated", hz);
     book.classList.toggle("rules", !!S.rules);
     sheet.classList.toggle("frame", !!S.frame);
   }
 
   function measure(){
-    var total = S.horizontal ? (book.offsetHeight || 0) : (book.offsetWidth || 0);
-    var step = S.horizontal ? (S.sheetH || 1) : (S.sheetW || 1);
+    var total = book.offsetWidth || 0;
+    var step = S.sheetW || 1;
     S.pages = Math.max(1, Math.ceil(total / step - 1e-4));
     if (pendingRatio !== null){
       S.page = Math.round(pendingRatio * Math.max(0, S.pages - 1));
@@ -702,9 +695,7 @@ button:active{transform:translateY(1px)}
 
   function setPage(n){
     S.page = Math.max(0, Math.min(S.pages - 1, n));
-    book.style.transform = S.horizontal
-      ? "translateY(" + (S.page * S.sheetH) + "px)"
-      : "translateX(" + (S.page * S.sheetW) + "px)";
+    book.style.transform = "translateX(" + (S.page * S.sheetW) + "px)";
     pgText.textContent = (S.page + 1) + " / " + S.pages;
     scheduleSave();
   }
@@ -714,11 +705,12 @@ button:active{transform:translateY(1px)}
 
   function fit(){
     var p = PAPERS[S.paper];
-    var pw = S.horizontal ? p.h : p.w, ph = S.horizontal ? p.w : p.h;
+    var pw = p.w, ph = p.h;
+    var vw = S.horizontal ? ph : pw, vh = S.horizontal ? pw : ph;
     var w = viewport.clientWidth;
     var h = viewport.clientHeight;
     if (!w || !h) return;
-    var k = Math.min((w - 44) / pw, (h - 68) / ph, 1);
+    var k = Math.min((w - 44) / vw, (h - 68) / vh, 1);
     scaled.style.width = pw + "px";
     scaled.style.height = ph + "px";
     scaled.style.transform = "translate(-50%,-50%) scale(" + k + ")";
@@ -906,12 +898,17 @@ button:active{transform:translateY(1px)}
 
       var copy = plate.cloneNode(true);
       copy.removeAttribute("id");
+      if (S.horizontal){
+        copy.style.position = "absolute";
+        copy.style.left = "50%";
+        copy.style.top = "50%";
+        copy.style.right = "auto";
+        copy.style.transform = "translate(-50%,-50%) rotate(-90deg)";
+      }
       var cb = copy.querySelector(".book");
       if (cb){
         cb.removeAttribute("id");
-        cb.style.transform = S.horizontal
-          ? "translateY(" + (i * S.sheetH) + "px)"
-          : "translateX(" + (i * S.sheetW) + "px)";
+        cb.style.transform = "translateX(" + (i * S.sheetW) + "px)";
         cb.style.transition = "none";
       }
       ps.appendChild(copy);
