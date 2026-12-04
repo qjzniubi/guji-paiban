@@ -198,6 +198,14 @@ button:active{transform:translateY(1px)}
   background-image:repeating-linear-gradient(to left,rgba(150,128,96,.42) 0 1px,transparent 1px var(--colw));
   background-position:right top;
 }
+.book.horizontal{
+  writing-mode:horizontal-tb;text-orientation:mixed;
+  left:0;right:auto;width:100%;height:max-content;
+}
+.book.horizontal.rules{
+  background-image:repeating-linear-gradient(to bottom,rgba(150,128,96,.42) 0 1px,transparent 1px var(--lineh));
+  background-position:left top;
+}
 #hint{
   position:absolute;bottom:16px;left:50%;transform:translateX(-50%);
   font-size:12px;color:#8c7f6c;letter-spacing:.1em;
@@ -323,6 +331,7 @@ button:active{transform:translateY(1px)}
         <div class="tb-group">
           <button id="btnShelf">书库</button>
           <button id="btnOpenPanel">文</button>
+          <button id="btnOrient">横排</button>
         </div>
         <div class="tb-group">
           <button id="btnPrev" aria-label="上一页">›</button>
@@ -510,6 +519,7 @@ button:active{transform:translateY(1px)}
     font: "kai",
     frame: true,
     rules: false,
+    horizontal: false,
     page: 0,
     pages: 1,
     cols: 1,
@@ -520,7 +530,7 @@ button:active{transform:translateY(1px)}
   var viewport, scaled, sheet, plate, book, pgText, meta, hint;
   var panel, src, bookTitle;
   var shelfView, readerView, shelfGrid, shelfEmpty;
-  var rafPending = false, saveTimer = null;
+  var rafPending = false, saveTimer = null, pendingRatio = null;
 
   /* ---------- 文本 ---------- */
   function hanNum(n){
@@ -588,7 +598,8 @@ button:active{transform:translateY(1px)}
     return {
       strip: S.strip, judou: S.judou, num: S.num,
       fs: S.fs, ls: S.ls, lh: S.lh, indent: S.indent,
-      paper: S.paper, font: S.font, frame: S.frame, rules: S.rules
+      paper: S.paper, font: S.font, frame: S.frame, rules: S.rules,
+      horizontal: S.horizontal
     };
   }
 
@@ -605,6 +616,7 @@ button:active{transform:translateY(1px)}
     S.font = FONTS[st.font] ? st.font : "kai";
     S.frame = st.frame !== false;
     S.rules = !!st.rules;
+    S.horizontal = !!st.horizontal;
   }
 
   /* ---------- 渲染 ---------- */
@@ -617,6 +629,11 @@ button:active{transform:translateY(1px)}
       layout();
       requestAnimationFrame(measure);
     });
+  }
+
+  function updateKeepingPlace(){
+    pendingRatio = S.pages ? (S.page / S.pages) : 0;
+    update();
   }
 
   function render(){
@@ -632,16 +649,19 @@ button:active{transform:translateY(1px)}
 
   function layout(){
     var p = PAPERS[S.paper];
-    var pw = p.w, ph = p.h;
+    var hz = !!S.horizontal;
+    var pw = hz ? p.h : p.w, ph = hz ? p.w : p.h;
     var colW = S.fs * S.lh;
     var padBase = Math.round(pw * 0.075);
     var cols = Math.max(1, Math.floor((pw - padBase * 2) / colW));
-    var pad = Math.round((pw - cols * colW) / 2);
+    var pad = hz ? padBase : Math.round((pw - cols * colW) / 2);
     var contentH = ph - pad * 2;
+    var contentW = hz ? (pw - pad * 2) : (cols * colW);
 
-    S.cols = cols;
+    S.cols = hz ? 1 : cols;
     S.colW = colW;
-    S.sheetW = cols * colW;
+    S.sheetW = hz ? pw : contentW;
+    S.sheetH = hz ? contentH : ph;
 
     var r = document.documentElement.style;
     r.setProperty("--fs", S.fs + "px");
@@ -653,18 +673,25 @@ button:active{transform:translateY(1px)}
     r.setProperty("--ph", ph + "px");
     r.setProperty("--pad", pad + "px");
     r.setProperty("--content-h", contentH + "px");
-    r.setProperty("--content-w", S.sheetW + "px");
+    r.setProperty("--content-w", contentW + "px");
     r.setProperty("--colw", colW + "px");
+    r.setProperty("--lineh", colW + "px");
 
     sheet.style.width = pw + "px";
     sheet.style.height = ph + "px";
+    book.classList.toggle("horizontal", hz);
     book.classList.toggle("rules", !!S.rules);
     sheet.classList.toggle("frame", !!S.frame);
   }
 
   function measure(){
-    var bw = book.offsetWidth || 0;
-    S.pages = Math.max(1, Math.ceil(bw / (S.sheetW || 1) - 1e-4));
+    var total = S.horizontal ? (book.offsetHeight || 0) : (book.offsetWidth || 0);
+    var step = S.horizontal ? (S.sheetH || 1) : (S.sheetW || 1);
+    S.pages = Math.max(1, Math.ceil(total / step - 1e-4));
+    if (pendingRatio !== null){
+      S.page = Math.round(pendingRatio * Math.max(0, S.pages - 1));
+      pendingRatio = null;
+    }
     if (S.page > S.pages - 1) S.page = S.pages - 1;
     setPage(S.page);
     fit();
@@ -672,7 +699,9 @@ button:active{transform:translateY(1px)}
 
   function setPage(n){
     S.page = Math.max(0, Math.min(S.pages - 1, n));
-    book.style.transform = "translateX(" + (S.page * S.sheetW) + "px)";
+    book.style.transform = S.horizontal
+      ? "translateY(" + (S.page * S.sheetH) + "px)"
+      : "translateX(" + (S.page * S.sheetW) + "px)";
     pgText.textContent = (S.page + 1) + " / " + S.pages;
     scheduleSave();
   }
@@ -682,12 +711,13 @@ button:active{transform:translateY(1px)}
 
   function fit(){
     var p = PAPERS[S.paper];
+    var pw = S.horizontal ? p.h : p.w, ph = S.horizontal ? p.w : p.h;
     var w = viewport.clientWidth;
     var h = viewport.clientHeight;
     if (!w || !h) return;
-    var k = Math.min((w - 44) / p.w, (h - 68) / p.h, 1);
-    scaled.style.width = p.w + "px";
-    scaled.style.height = p.h + "px";
+    var k = Math.min((w - 44) / pw, (h - 68) / ph, 1);
+    scaled.style.width = pw + "px";
+    scaled.style.height = ph + "px";
     scaled.style.transform = "translate(-50%,-50%) scale(" + k + ")";
   }
 
@@ -766,7 +796,7 @@ button:active{transform:translateY(1px)}
   function showReader(){
     shelfView.classList.add("hide");
     readerView.classList.remove("hide");
-    requestAnimationFrame(function(){ fit(); measure(); });
+    requestAnimationFrame(function(){ fit(); });
   }
 
   function openBook(b){
@@ -861,21 +891,24 @@ button:active{transform:translateY(1px)}
     if (old) old.parentNode.removeChild(old);
 
     var p = PAPERS[S.paper];
+    var pw = S.horizontal ? p.h : p.w, ph = S.horizontal ? p.w : p.h;
     var layer = document.createElement("div");
     layer.id = "printLayer";
 
     for (var i = 0; i < S.pages; i++){
       var ps = document.createElement("div");
       ps.className = "print-sheet";
-      ps.style.width = p.w + "px";
-      ps.style.height = p.h + "px";
+      ps.style.width = pw + "px";
+      ps.style.height = ph + "px";
 
       var copy = plate.cloneNode(true);
       copy.removeAttribute("id");
       var cb = copy.querySelector(".book");
       if (cb){
         cb.removeAttribute("id");
-        cb.style.transform = "translateX(" + (i * S.sheetW) + "px)";
+        cb.style.transform = S.horizontal
+          ? "translateY(" + (i * S.sheetH) + "px)"
+          : "translateX(" + (i * S.sheetW) + "px)";
         cb.style.transition = "none";
       }
       ps.appendChild(copy);
@@ -888,7 +921,7 @@ button:active{transform:translateY(1px)}
       pageStyleEl = document.createElement("style");
       document.head.appendChild(pageStyleEl);
     }
-    pageStyleEl.textContent = "@page{size:" + p.w + "px " + p.h + "px;margin:0}";
+    pageStyleEl.textContent = "@page{size:" + pw + "px " + ph + "px;margin:0}";
   }
 
   function doPrint(){
@@ -908,6 +941,7 @@ button:active{transform:translateY(1px)}
   function syncUI(){
     bookTitle.value = S.bookTitle || "";
     src.value = S.raw;
+    $("#btnOrient").textContent = S.horizontal ? "竖排" : "横排";
     $("#swStrip").checked = S.strip;
     $("#swJudou").checked = S.judou;
     $("#swNum").checked = S.num;
@@ -937,6 +971,15 @@ button:active{transform:translateY(1px)}
   }
 
   /* ---------- 事件 ---------- */
+  function defaultSettings(){
+    return {
+      strip: true, judou: false, num: false,
+      fs: 24, ls: 0.06, lh: 1.9, indent: 1,
+      paper: "a4", font: "kai", frame: true, rules: false,
+      horizontal: false
+    };
+  }
+
   function fetchSeed(){
     var btn = $("#btnShelfSeed");
     var msg = $("#shelfMsg");
@@ -956,9 +999,19 @@ button:active{transform:translateY(1px)}
           if (i >= list.length) return Promise.resolve(0);
           var b = list[i];
           btn.textContent = "下载中 " + (i + 1) + "/" + list.length + " · " + b.title;
-          return fetch("./data/seed/" + b.file, { cache: "no-cache" })
-            .then(function(r){ if (!r.ok) throw new Error(b.title + " 读取失败 HTTP " + r.status); return r.json(); })
-            .then(function(rec){ return dbPut(rec); })
+          return fetch("./data/seed/txt/" + encodeURIComponent(b.txt), { cache: "no-cache" })
+            .then(function(r){ if (!r.ok) throw new Error(b.title + " 读取失败 HTTP " + r.status); return r.text(); })
+            .then(function(text){
+              return dbPut({
+                id: b.id,
+                title: b.title,
+                text: text,
+                settings: defaultSettings(),
+                page: 0, pages: 1,
+                chars: b.chars || 0,
+                updatedAt: new Date().toISOString()
+              });
+            })
             .then(function(){ i++; return step(); });
         }
         return step().then(function(){ return list.length; });
@@ -974,7 +1027,7 @@ button:active{transform:translateY(1px)}
         btn.disabled = false;
         var m = (err && err.message) || "网络异常";
         if (msg){
-          msg.textContent = "装入失败：" + m + "\n可在浏览器打开下面的地址下载备份文件，再用「恢复备份」导入。";
+          msg.textContent = "装入失败：" + m + "\n可到下载页逐本取用，再用「导入 txt」放进书库。";
           msg.classList.remove("hide");
         }
         toast("装入失败：" + m);
@@ -1058,23 +1111,23 @@ button:active{transform:translateY(1px)}
       scheduleSave();
     });
 
-    $("#swStrip").addEventListener("change", function(e){ S.strip = e.target.checked; scheduleSave(); update(); });
-    $("#swJudou").addEventListener("change", function(e){ S.judou = e.target.checked; scheduleSave(); update(); });
-    $("#swNum").addEventListener("change", function(e){ S.num = e.target.checked; scheduleSave(); update(); });
+    $("#swStrip").addEventListener("change", function(e){ S.strip = e.target.checked; scheduleSave(); updateKeepingPlace(); });
+    $("#swJudou").addEventListener("change", function(e){ S.judou = e.target.checked; scheduleSave(); updateKeepingPlace(); });
+    $("#swNum").addEventListener("change", function(e){ S.num = e.target.checked; scheduleSave(); updateKeepingPlace(); });
     $("#swFrame").addEventListener("change", function(e){ S.frame = e.target.checked; scheduleSave(); update(); });
     $("#swRules").addEventListener("change", function(e){ S.rules = e.target.checked; scheduleSave(); update(); });
 
     $("#rFs").addEventListener("input", function(e){
-      S.fs = Number(e.target.value); $("#oFs").textContent = S.fs; scheduleSave(); update();
+      S.fs = Number(e.target.value); $("#oFs").textContent = S.fs; scheduleSave(); updateKeepingPlace();
     });
     $("#rLs").addEventListener("input", function(e){
-      S.ls = Number(e.target.value); $("#oLs").textContent = S.ls.toFixed(2); scheduleSave(); update();
+      S.ls = Number(e.target.value); $("#oLs").textContent = S.ls.toFixed(2); scheduleSave(); updateKeepingPlace();
     });
     $("#rLh").addEventListener("input", function(e){
-      S.lh = Number(e.target.value); $("#oLh").textContent = S.lh.toFixed(2); scheduleSave(); update();
+      S.lh = Number(e.target.value); $("#oLh").textContent = S.lh.toFixed(2); scheduleSave(); updateKeepingPlace();
     });
     $("#rInd").addEventListener("input", function(e){
-      S.indent = Number(e.target.value); $("#oInd").textContent = S.indent; scheduleSave(); update();
+      S.indent = Number(e.target.value); $("#oInd").textContent = S.indent; scheduleSave(); updateKeepingPlace();
     });
 
     $$("#chipsPaper button").forEach(function(b){
@@ -1082,8 +1135,7 @@ button:active{transform:translateY(1px)}
         $$("#chipsPaper button").forEach(function(x){ x.classList.remove("on"); });
         b.classList.add("on");
         S.paper = b.getAttribute("data-paper");
-        S.page = 0;
-        scheduleSave(); update();
+        scheduleSave(); updateKeepingPlace();
       });
     });
     $$("#chipsFont button").forEach(function(b){
@@ -1091,7 +1143,7 @@ button:active{transform:translateY(1px)}
         $$("#chipsFont button").forEach(function(x){ x.classList.remove("on"); });
         b.classList.add("on");
         S.font = b.getAttribute("data-font");
-        scheduleSave(); update();
+        scheduleSave(); updateKeepingPlace();
       });
     });
 
@@ -1138,6 +1190,12 @@ button:active{transform:translateY(1px)}
     });
     $("#btnOpenPanel").addEventListener("click", function(){ panel.classList.toggle("hide"); });
     $("#btnClosePanel").addEventListener("click", function(){ panel.classList.add("hide"); });
+    $("#btnOrient").addEventListener("click", function(){
+      S.horizontal = !S.horizontal;
+      $("#btnOrient").textContent = S.horizontal ? "竖排" : "横排";
+      scheduleSave();
+      updateKeepingPlace();
+    });
 
     var sx = null, moved = false;
     viewport.addEventListener("pointerdown", function(e){ sx = e.clientX; moved = false; });

@@ -3,43 +3,64 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>古卷 · 六部史书下载</title>
+<title>古卷 · 六部史书</title>
 <style>
 html,body{height:100%;margin:0}
 body{
   background:#2f2a25;color:#e8e0d2;
   font-family:"PingFang SC","Hiragino Sans GB","Microsoft YaHei",system-ui,sans-serif;
-  display:flex;align-items:center;justify-content:center;padding:24px;
   font-size:15px;line-height:1.9;
+  padding:26px 20px 70px;
 }
-.box{max-width:520px;width:100%}
-h1{font-size:20px;font-weight:600;letter-spacing:.18em;color:#c9a86a;margin:0 0 8px}
-p{color:#a89b88;margin:0 0 14px;font-size:14px}
-a.dl{
-  display:block;text-align:center;text-decoration:none;
-  background:#4a3c2a;border:1px solid #8f7448;color:#f3e6cb;
-  border-radius:9px;padding:16px;font-size:16px;margin:22px 0 14px;
+.wrap{max-width:560px;margin:0 auto}
+h1{font-size:20px;font-weight:600;letter-spacing:.18em;color:#c9a86a;margin:0 0 6px}
+p.lead{color:#a89b88;margin:0 0 22px;font-size:13.5px}
+a.item{
+  display:flex;align-items:center;justify-content:space-between;gap:12px;
+  text-decoration:none;background:#2a2520;border:1px solid #3d352c;
+  border-radius:10px;padding:15px 16px;margin-bottom:10px;color:#ecd9b6;
 }
-a.dl:active{transform:translateY(1px)}
+a.item:active{background:#332c24}
+a.item .t{font-size:15.5px;font-weight:600}
+a.item .s{display:block;font-size:12px;color:#8b7d6b;margin-top:4px}
+a.item .d{font-size:12px;color:#c9a86a;white-space:nowrap}
+hr{border:0;border-top:1px solid #3b332b;margin:26px 0 20px}
 ol{color:#a89b88;font-size:13.5px;padding-left:20px;margin:0}
-li{margin:6px 0}
+li{margin:8px 0}
 .small{font-size:12.5px;color:#7d7162;margin-top:18px}
 </style>
 </head>
 <body>
-<div class="box">
+<div class="wrap">
   <h1>六部史书</h1>
-  <p>史记、汉书、后汉书、宋书、旧五代史、新五代史，共 713 卷 461 万字，13 MB。</p>
+  <p class="lead">一本一个文件，逐个下载。每本下载后回到「古卷」用「导入 txt」放进去，一本书只要几秒。</p>
 
-  <a class="dl" href="./data/seed/backup-six-histories.json" download="古卷六史备份.json">下载备份文件（13 MB）</a>
+  <a class="item" href="./data/seed/txt/史记.txt" download="史记.txt">
+    <span><span class="t">史记</span><span class="s">131 卷 · 50.8 万字</span></span><span class="d">1.8 MB</span>
+  </a>
+  <a class="item" href="./data/seed/txt/汉书.txt" download="汉书.txt">
+    <span><span class="t">汉书</span><span class="s">121 卷 · 74.2 万字</span></span><span class="d">2.6 MB</span>
+  </a>
+  <a class="item" href="./data/seed/txt/后汉书.txt" download="后汉书.txt">
+    <span><span class="t">后汉书</span><span class="s">131 卷 · 68.9 万字</span></span><span class="d">2.4 MB</span>
+  </a>
+  <a class="item" href="./data/seed/txt/宋书.txt" download="宋书.txt">
+    <span><span class="t">宋书</span><span class="s">101 卷 · 81.2 万字</span></span><span class="d">2.8 MB</span>
+  </a>
+  <a class="item" href="./data/seed/txt/旧五代史.txt" download="旧五代史.txt">
+    <span><span class="t">旧五代史</span><span class="s">153 卷 · 68.9 万字</span></span><span class="d">2.4 MB</span>
+  </a>
+  <a class="item" href="./data/seed/txt/新五代史.txt" download="新五代史.txt">
+    <span><span class="t">新五代史</span><span class="s">76 卷 · 29.3 万字</span></span><span class="d">1.0 MB</span>
+  </a>
 
+  <hr>
   <ol>
-    <li>点上面的按钮，Safari 会把它存进「文件」App 的「下载」里。</li>
-    <li>回到「古卷」，在书库点「恢复备份」。</li>
-    <li>在「文件」里找到刚下的那个 JSON，选中即可，六本会一次进来。</li>
+    <li>点一本书，Safari 会把它存进「文件」App 的「下载」。</li>
+    <li>回「古卷」，书库点「导入 txt」。</li>
+    <li>在「文件」里找到刚才那本，选中，它就上架了。</li>
   </ol>
-
-  <p class="small">下载不下来时，可以在电脑上打开本页，把文件传到 iPad 的「文件」App 里，同样用「恢复备份」导入。</p>
+  <p class="small">也可以只下你想读的那几本。整库备份（13 MB，含全部六本）在 <a href="./data/seed/backup-six-histories.json" download="古卷六史备份.json" style="color:#c9a86a">这里</a>，走「恢复备份」，机器快的时候用。</p>
 </div>
 </body>
 </html>
