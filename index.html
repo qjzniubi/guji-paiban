@@ -156,11 +156,14 @@ button:active{transform:translateY(1px)}
 #toolbar > *{pointer-events:auto}
 .tb-group{display:flex;align-items:center;gap:6px;background:rgba(28,24,20,.82);
   border:1px solid rgba(120,102,78,.35);border-radius:8px;padding:4px;backdrop-filter:blur(8px)}
-.tb-group button{background:transparent;border:0;padding:6px 10px;color:#d6cab6;font-size:13px}
+.tb-group button{background:transparent;border:0;min-width:42px;min-height:42px;padding:6px 13px;color:#d6cab6;font-size:15px}
 .tb-group button.on{background:#4a3c2a;color:#f0e2c8;border-radius:5px}
 .tb-group button:hover{background:rgba(200,170,120,.12)}
 .tb-group button.on:hover{background:#4a3c2a}
-#pgText{font-size:12.5px;color:#b7a892;min-width:58px;text-align:center;font-variant-numeric:tabular-nums}
+#pgText{font-size:13px;color:#b7a892;min-width:64px;text-align:center;font-variant-numeric:tabular-nums}
+#pagebar{display:none}
+.page-side{display:none}
+#panelBackdrop{position:fixed;inset:0;z-index:35;background:rgba(10,8,6,.5);backdrop-filter:blur(2px)}
 #viewport{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;touch-action:pan-y;cursor:pointer}
 #scaled{position:absolute;left:50%;top:50%;transform-origin:50% 50%;will-change:transform}
 
@@ -207,6 +210,51 @@ button:active{transform:translateY(1px)}
   opacity:1;transition:opacity .6s;pointer-events:none;white-space:nowrap;
 }
 #hint.gone{opacity:0}
+
+/* ---------- 平板 / 触屏 ---------- */
+@media (max-width:1100px), (pointer:coarse){
+  #shelfView{
+    padding:calc(18px + env(safe-area-inset-top)) calc(22px + env(safe-area-inset-right)) calc(80px + env(safe-area-inset-bottom)) calc(22px + env(safe-area-inset-left));
+  }
+  .shelf-actions button{min-height:44px;padding:0 14px;font-size:14px}
+  #toast{bottom:calc(26px + env(safe-area-inset-bottom))}
+  #panel{
+    position:fixed;left:0;top:0;bottom:0;z-index:40;
+    width:min(340px,86vw);max-width:86vw;flex:none;
+    box-shadow:18px 0 44px rgba(0,0,0,.45);
+    padding-top:calc(18px + env(safe-area-inset-top));
+    padding-bottom:calc(40px + env(safe-area-inset-bottom));
+  }
+  #toolbar{
+    padding:calc(8px + env(safe-area-inset-top)) calc(10px + env(safe-area-inset-right)) 8px calc(10px + env(safe-area-inset-left));
+    gap:6px;
+  }
+  .tb-group{padding:3px;gap:2px}
+  .tb-group button{min-width:48px;min-height:48px;padding:0 12px;font-size:16px}
+  #toolbar .tb-group.page{display:none}
+  #pgText{font-size:14px;min-width:68px}
+  #hint{display:none}
+  #pagebar{
+    display:flex;position:absolute;left:50%;bottom:calc(10px + env(safe-area-inset-bottom));
+    transform:translateX(-50%);z-index:8;align-items:center;gap:2px;
+    padding:4px 6px;border-radius:12px;
+    background:rgba(28,24,20,.9);border:1px solid rgba(120,102,78,.4);
+    box-shadow:0 8px 24px rgba(0,0,0,.35);backdrop-filter:blur(8px);
+  }
+  #pagebar button{min-width:52px;min-height:48px;border:0;background:transparent;color:#e6d8bf;font-size:26px;line-height:1;border-radius:9px}
+  #pagebar button:hover{background:rgba(200,170,120,.14)}
+  #pagebar span{min-width:78px;text-align:center;font-size:14px;color:#cbbda6;font-variant-numeric:tabular-nums}
+  .page-side{
+    display:flex;align-items:center;justify-content:center;
+    position:absolute;top:50%;transform:translateY(-50%);z-index:5;
+    width:48px;height:108px;padding:0;border:1px solid rgba(255,255,255,.06);
+    border-radius:12px;background:rgba(28,24,20,.28);color:rgba(240,226,200,.65);
+    font-size:32px;line-height:1;backdrop-filter:blur(2px);
+  }
+  .page-side:active{background:rgba(74,60,42,.85);color:#fff}
+  #btnPrevSide{right:calc(8px + env(safe-area-inset-right))}
+  #btnNextSide{left:calc(8px + env(safe-area-inset-left))}
+}
 
 /* ---------- 打印 ---------- */
 #printLayer{display:none}
@@ -299,6 +347,7 @@ button:active{transform:translateY(1px)}
 
       <h2>纸面</h2>
       <div class="chips" id="chipsPaper">
+        <button data-paper="auto">自适应</button>
         <button data-paper="a4" class="on">A4</button>
         <button data-paper="a5">A5</button>
         <button data-paper="k16">十六开</button>
@@ -320,6 +369,7 @@ button:active{transform:translateY(1px)}
         点「打印」可在对话框里另存为 PDF。
       </div>
     </aside>
+    <div id="panelBackdrop" class="hide"></div>
 
     <main id="stage">
       <div id="toolbar">
@@ -329,7 +379,7 @@ button:active{transform:translateY(1px)}
           <button id="btnVertical">竖排</button>
           <button id="btnHorizontal">横排</button>
         </div>
-        <div class="tb-group">
+        <div class="tb-group page">
           <button id="btnPrev" aria-label="上一页">›</button>
           <span id="pgText">1 / 1</span>
           <button id="btnNext" aria-label="下一页">‹</button>
@@ -345,6 +395,13 @@ button:active{transform:translateY(1px)}
           </div>
         </div>
       </div>
+      <button id="btnPrevSide" class="page-side" aria-label="上一页">›</button>
+      <button id="btnNextSide" class="page-side" aria-label="下一页">‹</button>
+      <div id="pagebar">
+        <button id="btnPrevBar" aria-label="上一页">›</button>
+        <span id="pgTextBar">1 / 1</span>
+        <button id="btnNextBar" aria-label="下一页">‹</button>
+      </div>
       <div id="hint">点左侧翻下一页 · 点右侧翻回上一页</div>
     </main>
   </section>
@@ -358,10 +415,14 @@ button:active{transform:translateY(1px)}
   var $$ = function(s, r){ return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
 
   var PAPERS = {
+    auto:{ name: "自适应" },
     a4:  { w: 794, h: 1123, name: "A4" },
     a5:  { w: 559, h: 794,  name: "A5" },
     k16: { w: 699, h: 983,  name: "十六开" }
   };
+  var TOUCH_UI = !!(window.matchMedia && window.matchMedia("(pointer:coarse)").matches);
+  function defaultPaper(){ return TOUCH_UI ? "auto" : "a4"; }
+  function compactUI(){ return !!(window.matchMedia && window.matchMedia("(max-width:1100px), (pointer:coarse)").matches); }
   var FONTS = {
     kai:  '"Kaiti SC","STKaiti",KaiTi,"楷体",serif',
     song: '"Songti SC",STSong,SimSun,"宋体",serif',
@@ -511,7 +572,8 @@ button:active{transform:translateY(1px)}
     ls: 0.06,
     lh: 1.9,
     indent: 1,
-    paper: "a4",
+    paper: defaultPaper(),
+    paperChosen: false,
     font: "kai",
     frame: true,
     rules: false,
@@ -523,8 +585,8 @@ button:active{transform:translateY(1px)}
     sheetW: 0
   };
 
-  var viewport, scaled, sheet, plate, book, pgText, meta, hint;
-  var panel, src, bookTitle;
+  var viewport, scaled, sheet, plate, book, pgText, pgTextBar, meta, hint;
+  var panel, panelBackdrop, src, bookTitle;
   var shelfView, readerView, shelfGrid, shelfEmpty;
   var rafPending = false, saveTimer = null, pendingRatio = null;
 
@@ -594,7 +656,7 @@ button:active{transform:translateY(1px)}
     return {
       strip: S.strip, judou: S.judou, num: S.num,
       fs: S.fs, ls: S.ls, lh: S.lh, indent: S.indent,
-      paper: S.paper, font: S.font, frame: S.frame, rules: S.rules,
+      paper: S.paper, paperChosen: S.paperChosen, font: S.font, frame: S.frame, rules: S.rules,
       horizontal: S.horizontal
     };
   }
@@ -608,7 +670,10 @@ button:active{transform:translateY(1px)}
     S.ls = clampNum(st.ls, 0.06, 0, 0.5);
     S.lh = clampNum(st.lh, 1.9, 1.15, 2.8);
     S.indent = clampNum(st.indent, 1, 0, 4);
-    S.paper = PAPERS[st.paper] ? st.paper : "a4";
+    var pp = st.paper;
+    if (compactUI() && pp === "a4" && !st.paperChosen) pp = "auto";
+    S.paper = PAPERS[pp] ? pp : defaultPaper();
+    S.paperChosen = !!st.paperChosen;
     S.font = FONTS[st.font] ? st.font : "kai";
     S.frame = st.frame !== false;
     S.rules = !!st.rules;
@@ -643,8 +708,18 @@ button:active{transform:translateY(1px)}
     meta.textContent = n ? ("共 " + n + " 字") : "尚无文字";
   }
 
+  function paperDims(){
+    if (S.paper !== "auto") return PAPERS[S.paper] || PAPERS.a4;
+    var vw = (viewport && viewport.clientWidth) || window.innerWidth || 794;
+    var vh = (viewport && viewport.clientHeight) || window.innerHeight || 1123;
+    var availW = Math.max(300, Math.min(vw - 32, 1180));
+    var availH = Math.max(420, vh - 128);
+    if (S.horizontal) return { w: availH, h: availW, name: "自适应" };
+    return { w: availW, h: availH, name: "自适应" };
+  }
+
   function layout(){
-    var p = PAPERS[S.paper];
+    var p = paperDims();
     var hz = !!S.horizontal;
     var pw = p.w, ph = p.h;
     var colW = S.fs * S.lh;
@@ -696,21 +771,34 @@ button:active{transform:translateY(1px)}
   function setPage(n){
     S.page = Math.max(0, Math.min(S.pages - 1, n));
     book.style.transform = "translateX(" + (S.page * S.sheetW) + "px)";
-    pgText.textContent = (S.page + 1) + " / " + S.pages;
+    var pg = (S.page + 1) + " / " + S.pages;
+    pgText.textContent = pg;
+    if (pgTextBar) pgTextBar.textContent = pg;
     scheduleSave();
   }
 
   function next(){ setPage(S.page + 1); }
   function prev(){ setPage(S.page - 1); }
 
+  function repaintBook(){
+    if (!book) return;
+    var x = S.page * S.sheetW;
+    var tr = book.style.transition;
+    book.style.transition = "none";
+    book.style.transform = "translateX(" + (x + 0.01) + "px)";
+    void book.offsetWidth;
+    book.style.transform = "translateX(" + x + "px)";
+    book.style.transition = tr;
+  }
+
   function fit(){
-    var p = PAPERS[S.paper];
+    var p = paperDims();
     var pw = p.w, ph = p.h;
     var vw = S.horizontal ? ph : pw, vh = S.horizontal ? pw : ph;
     var w = viewport.clientWidth;
     var h = viewport.clientHeight;
     if (!w || !h) return;
-    var k = Math.min((w - 44) / vw, (h - 68) / vh, 1);
+    var k = S.paper === "auto" ? 1 : Math.min((w - 44) / vw, (h - 68) / vh, 1);
     scaled.style.width = pw + "px";
     scaled.style.height = ph + "px";
     scaled.style.transform = "translate(-50%,-50%) scale(" + k + ")";
@@ -791,7 +879,17 @@ button:active{transform:translateY(1px)}
   function showReader(){
     shelfView.classList.add("hide");
     readerView.classList.remove("hide");
-    requestAnimationFrame(function(){ fit(); });
+    if (compactUI() && panelBackdrop) panelBackdrop.classList.add("hide");
+    requestAnimationFrame(function(){ fit(); requestAnimationFrame(repaintBook); });
+  }
+
+  function setPanel(open){
+    if (!panel) return;
+    panel.classList.toggle("hide", !open);
+    if (panelBackdrop) panelBackdrop.classList.toggle("hide", !open || !compactUI());
+    requestAnimationFrame(function(){
+      if (S.paper === "auto") updateKeepingPlace(); else fit();
+    });
   }
 
   function openBook(b){
@@ -885,7 +983,7 @@ button:active{transform:translateY(1px)}
     var old = document.getElementById("printLayer");
     if (old) old.parentNode.removeChild(old);
 
-    var p = PAPERS[S.paper];
+    var p = S.paper === "auto" ? PAPERS.a4 : paperDims();
     var pw = S.horizontal ? p.h : p.w, ph = S.horizontal ? p.w : p.h;
     var layer = document.createElement("div");
     layer.id = "printLayer";
@@ -976,7 +1074,7 @@ button:active{transform:translateY(1px)}
     return {
       strip: true, judou: false, num: false,
       fs: 24, ls: 0.06, lh: 1.9, indent: 1,
-      paper: "a4", font: "kai", frame: true, rules: false,
+      paper: defaultPaper(), font: "kai", frame: true, rules: false,
       horizontal: false
     };
   }
@@ -988,7 +1086,7 @@ button:active{transform:translateY(1px)}
     var orig = btn.textContent;
     btn.disabled = true;
     btn.textContent = "准备中…";
-    if (msg){ msg.classList.add("hide"); msg.textContent = ""; }
+    if (msg){ msg.textContent = "正在装入史书…"; msg.classList.remove("hide"); }
 
     return fetch("./data/seed/index.json", { cache: "no-cache" })
       .then(function(r){ if (!r.ok) throw new Error("索引读取失败 HTTP " + r.status); return r.json(); })
@@ -1000,6 +1098,7 @@ button:active{transform:translateY(1px)}
           if (i >= list.length) return Promise.resolve(0);
           var b = list[i];
           btn.textContent = "下载中 " + (i + 1) + "/" + list.length + " · " + b.title;
+          if (msg) msg.textContent = "正在装入 " + (i + 1) + "/" + list.length + " · " + b.title + "…\n已装好的书会先出现在书架上。";
           return fetch("./data/seed/txt/" + encodeURIComponent(b.txt), { cache: "no-cache" })
             .then(function(r){ if (!r.ok) throw new Error(b.title + " 读取失败 HTTP " + r.status); return r.text(); })
             .then(function(text){
@@ -1013,19 +1112,21 @@ button:active{transform:translateY(1px)}
                 updatedAt: new Date().toISOString()
               });
             })
-            .then(function(){ i++; return step(); });
+            .then(function(){ i++; renderShelf(); return step(); });
         }
         return step().then(function(){ return list.length; });
       })
       .then(function(n){
         btn.textContent = orig;
         btn.disabled = false;
+        if (msg){ msg.classList.add("hide"); msg.textContent = ""; }
         renderShelf();
         toast("已装入 " + n + " 部");
       })
       .catch(function(err){
         btn.textContent = orig;
         btn.disabled = false;
+        renderShelf();
         var m = (err && err.message) || "网络异常";
         if (msg){
           msg.textContent = "装入失败：" + m + "\n可到下载页逐本取用，再用「导入 txt」放进书库。";
@@ -1133,9 +1234,11 @@ button:active{transform:translateY(1px)}
 
     $$("#chipsPaper button").forEach(function(b){
       b.addEventListener("click", function(){
+        var chosen = b.getAttribute("data-paper");
+        S.paperChosen = chosen !== "auto";
         $$("#chipsPaper button").forEach(function(x){ x.classList.remove("on"); });
         b.classList.add("on");
-        S.paper = b.getAttribute("data-paper");
+        S.paper = chosen;
         scheduleSave(); updateKeepingPlace();
       });
     });
@@ -1184,13 +1287,18 @@ button:active{transform:translateY(1px)}
 
     $("#btnPrev").addEventListener("click", prev);
     $("#btnNext").addEventListener("click", next);
+    $("#btnPrevBar").addEventListener("click", prev);
+    $("#btnNextBar").addEventListener("click", next);
+    $("#btnPrevSide").addEventListener("click", prev);
+    $("#btnNextSide").addEventListener("click", next);
     $("#btnPrint").addEventListener("click", doPrint);
 
     $("#btnShelf").addEventListener("click", function(){
       saveNow().then(function(){ showShelf(); });
     });
-    $("#btnOpenPanel").addEventListener("click", function(){ panel.classList.toggle("hide"); });
-    $("#btnClosePanel").addEventListener("click", function(){ panel.classList.add("hide"); });
+    $("#btnOpenPanel").addEventListener("click", function(){ setPanel(panel.classList.contains("hide")); });
+    $("#btnClosePanel").addEventListener("click", function(){ setPanel(false); });
+    if (panelBackdrop) panelBackdrop.addEventListener("click", function(){ setPanel(false); });
     $("#btnVertical").addEventListener("click", function(){
       if (!S.horizontal) return;
       S.horizontal = false;
@@ -1234,9 +1342,18 @@ button:active{transform:translateY(1px)}
       else if (e.key === " "){ next(); e.preventDefault(); }
     });
 
-    window.addEventListener("resize", function(){ fit(); });
+    var resizeTimer = null;
+    function onResize(){
+      clearTimeout(resizeTimer);
+      resizeTimer = setTimeout(function(){
+        if (!readerView || readerView.classList.contains("hide")) return;
+        if (S.paper === "auto") updateKeepingPlace(); else fit();
+      }, 120);
+    }
+    window.addEventListener("resize", onResize);
+    window.addEventListener("orientationchange", onResize);
     if (window.visualViewport){
-      window.visualViewport.addEventListener("resize", function(){ fit(); });
+      window.visualViewport.addEventListener("resize", onResize);
     }
   }
 
@@ -1268,7 +1385,9 @@ button:active{transform:translateY(1px)}
   function boot(){
     viewport = $("#viewport"); scaled = $("#scaled"); sheet = $("#sheet");
     plate = $("#plate"); book = $("#book"); pgText = $("#pgText");
+    pgTextBar = $("#pgTextBar");
     meta = $("#meta"); hint = $("#hint"); panel = $("#panel");
+    panelBackdrop = $("#panelBackdrop");
     src = $("#src"); bookTitle = $("#bookTitle");
     shelfView = $("#shelfView"); readerView = $("#readerView");
     shelfGrid = $("#shelfGrid"); shelfEmpty = $("#shelfEmpty");
@@ -1305,8 +1424,9 @@ button:active{transform:translateY(1px)}
         applySettings(b.settings); S.page = b.page || 0;
       }
       syncUI();
-      if (window.matchMedia("(max-width:860px)").matches){
+      if (compactUI()){
         panel.classList.add("hide");
+        if (panelBackdrop) panelBackdrop.classList.add("hide");
       }
       if (S.bookId){
         showReader();
