@@ -1,5 +1,5 @@
 /* 古卷 · 离线缓存 */
-var CACHE = "gujuan-v3";
+var CACHE = "gujuan-v4";
 var ASSETS = [
   "./",
   "./index.html",
@@ -35,7 +35,7 @@ self.addEventListener("fetch", function(e){
   if (isDoc){
     /* 页面本身走网络优先，保证改版能及时更新 */
     e.respondWith(
-      fetch(e.request).then(function(res){
+      fetch(e.request, { cache: "no-store" }).then(function(res){
         if (res && res.ok){
           var copy = res.clone();
           caches.open(CACHE).then(function(c){ c.put("./index.html", copy); });
