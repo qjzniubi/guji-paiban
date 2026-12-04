@@ -1,5 +1,5 @@
 /* 古卷 · 离线缓存 */
-var CACHE = "gujuan-v2";
+var CACHE = "gujuan-v3";
 var ASSETS = [
   "./",
   "./index.html",

@@ -157,7 +157,9 @@ button:active{transform:translateY(1px)}
 .tb-group{display:flex;align-items:center;gap:6px;background:rgba(28,24,20,.82);
   border:1px solid rgba(120,102,78,.35);border-radius:8px;padding:4px;backdrop-filter:blur(8px)}
 .tb-group button{background:transparent;border:0;padding:6px 10px;color:#d6cab6;font-size:13px}
+.tb-group button.on{background:#4a3c2a;color:#f0e2c8;border-radius:5px}
 .tb-group button:hover{background:rgba(200,170,120,.12)}
+.tb-group button.on:hover{background:#4a3c2a}
 #pgText{font-size:12.5px;color:#b7a892;min-width:58px;text-align:center;font-variant-numeric:tabular-nums}
 #viewport{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;touch-action:pan-y;cursor:pointer}
 #scaled{position:absolute;left:50%;top:50%;transform-origin:50% 50%;will-change:transform}
@@ -331,7 +333,8 @@ button:active{transform:translateY(1px)}
         <div class="tb-group">
           <button id="btnShelf">书库</button>
           <button id="btnOpenPanel">文</button>
-          <button id="btnOrient">横排</button>
+          <button id="btnVertical">竖排</button>
+          <button id="btnHorizontal">横排</button>
         </div>
         <div class="tb-group">
           <button id="btnPrev" aria-label="上一页">›</button>
@@ -941,7 +944,8 @@ button:active{transform:translateY(1px)}
   function syncUI(){
     bookTitle.value = S.bookTitle || "";
     src.value = S.raw;
-    $("#btnOrient").textContent = S.horizontal ? "竖排" : "横排";
+    $("#btnVertical").classList.toggle("on", !S.horizontal);
+    $("#btnHorizontal").classList.toggle("on", S.horizontal);
     $("#swStrip").checked = S.strip;
     $("#swJudou").checked = S.judou;
     $("#swNum").checked = S.num;
@@ -1190,9 +1194,17 @@ button:active{transform:translateY(1px)}
     });
     $("#btnOpenPanel").addEventListener("click", function(){ panel.classList.toggle("hide"); });
     $("#btnClosePanel").addEventListener("click", function(){ panel.classList.add("hide"); });
-    $("#btnOrient").addEventListener("click", function(){
-      S.horizontal = !S.horizontal;
-      $("#btnOrient").textContent = S.horizontal ? "竖排" : "横排";
+    $("#btnVertical").addEventListener("click", function(){
+      if (!S.horizontal) return;
+      S.horizontal = false;
+      syncUI();
+      scheduleSave();
+      updateKeepingPlace();
+    });
+    $("#btnHorizontal").addEventListener("click", function(){
+      if (S.horizontal) return;
+      S.horizontal = true;
+      syncUI();
       scheduleSave();
       updateKeepingPlace();
     });
